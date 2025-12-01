@@ -1,3 +1,28 @@
+package Mojo::Util::Entities;
+use Mojo::Base -base;
+
+sub html_entities {
+  my $class = shift;
+
+  local $.;
+  my $handle = do { no strict 'refs'; \*{'Mojo::Util::Entities::DATA'} };
+  return {} unless fileno $handle;
+  seek $handle, 0, 0;
+
+  my %entities;
+
+  while (my $line = <$handle>) {
+    %entities = (), next if $line =~ /^__DATA__/;
+    last if $line =~ /^__END__/;
+    next unless $line =~ /^(\S+)\s+U\+(\S+)(?:\s+U\+(\S+))?/;
+    $entities{$1} = defined $3 ? (chr(hex $2) . chr(hex $3)) : chr(hex $2);
+  }
+
+  return \%entities;
+}
+
+1;
+__DATA__
 Aacute; U+000C1
 Aacute U+000C1
 aacute; U+000E1
@@ -2229,3 +2254,25 @@ Zscr; U+1D4B5
 zscr; U+1D4CF
 zwj; U+0200D
 zwnj; U+0200C
+__END__
+
+=encoding utf8
+
+=head1 NAME
+
+Mojo::Util::Entities - html_entities from a class
+
+=head1 SYNOPSIS
+
+  my $entities = Mojo::Util::Entities->new->html_entities;
+
+=head1 DESCRIPTION
+
+L<Mojo::Util::Entities> is simply a workaround to provide access to
+resources/html_entities.txt within a class so that this can be FatPacked.
+
+=head1 SEE ALSO
+
+L<Mojolicious>, L<Mojolicious::Guides>, L<https://mojolicious.org>.
+
+=cut

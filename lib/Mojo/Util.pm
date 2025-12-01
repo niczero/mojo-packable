@@ -15,6 +15,7 @@ use IO::Uncompress::Gunzip;
 use List::Util         qw(min);
 use MIME::Base64       qw(decode_base64 encode_base64);
 use Mojo::BaseUtil     qw(class_to_path monkey_patch);
+use Mojo::Util::Entities ();
 use Pod::Usage         qw(pod2usage);
 use Socket             qw(inet_pton AF_INET6 AF_INET);
 use Symbol             qw(delete_package);
@@ -48,19 +49,7 @@ use constant {
 
 # To generate a new HTML entity table run this command
 # perl examples/entities.pl > lib/Mojo/resources/html_entities.txt
-my %ENTITIES;
-{
-  # Don't use Mojo::File here due to circular dependencies
-  my $path = File::Spec->catfile(dirname(__FILE__), 'resources', 'html_entities.txt');
-
-  open my $file, '<', $path or croak "Unable to open html entities file ($path): $!";
-  my $lines = do { local $/; <$file> };
-
-  for my $line (split /\n/, $lines) {
-    next unless $line =~ /^(\S+)\s+U\+(\S+)(?:\s+U\+(\S+))?/;
-    $ENTITIES{$1} = defined $3 ? (chr(hex $2) . chr(hex $3)) : chr(hex $2);
-  }
-}
+# and use that txt content to replace the __DATA__ in Mojo::Util::Entities.
 
 # Characters that should be escaped in XML
 my %XML = ('&' => '&amp;', '<' => '&lt;', '>' => '&gt;', '"' => '&quot;', '\'' => '&#39;');
@@ -480,11 +469,13 @@ sub _entity {
   # Code point
   return chr($point !~ /^x/ ? $point : hex $point) unless defined $name;
 
+  state $entities = Mojo::Util::Entities->new->html_entities;
+
   # Named character reference
   my $rest = my $last = '';
   while (length $name) {
-    return $ENTITIES{$name} . reverse $rest
-      if exists $ENTITIES{$name} && (!$attr || $name =~ /;$/ || $last !~ /[A-Za-z0-9=]/);
+    return $entities->{$name} . reverse $rest
+      if exists $entities->{$name} && (!$attr || $name =~ /;$/ || $last !~ /[A-Za-z0-9=]/);
     $rest .= $last = chop $name;
   }
   return '&' . reverse $rest;
